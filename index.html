@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#001A40">
+    <link rel="apple-touch-icon" href="assets/icon-192.png">
+    <link rel="icon" type="image/png" href="assets/logo.png" data-club-logo-icon>
+    <title>Goldenstate College Football Club - Real-Time Attendance System</title>
+
+    <!-- Tailwind CSS: local copy first (vendor/), CDN as fallback -->
+    <script src="vendor/tailwindcss.js"></script>
+    <script>window.tailwind || document.write('<script src="https://cdn.tailwindcss.com"><\/script>')</script>
+    <script src="js/tailwind-config.js"></script>
+
+    <!-- FontAwesome icons: local copy first (vendor/), CDN as fallback -->
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css"
+          onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css'">
+
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-slate-100 font-sans text-slate-800">
+
+   
+   
+    <!-- TOP NAVIGATION HEADER -->
+<header class="bg-gcBlue text-white shadow-lg sticky top-0 z-50 border-b-4 border-gcYellow">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <img data-club-logo alt="Goldenstate College Warriors logo" class="h-12 w-12 rounded-full border-2 border-gcYellow shadow-md object-cover">
+                <div>
+                    <h1 class="font-extrabold text-lg md:text-xl text-gcYellow leading-tight">GOLDENSTATE COLLEGE</h1>
+                    <p class="text-xs text-blue-100 font-semibold tracking-wider">FOOTBALL CLUB ATTENDANCE SYSTEM</p>
+                </div>
+            </div>
+
+
+
+
+            <!-- View Navigation Switcher & Active Session User -->
+            <div class="flex items-center space-x-4">
+                <div id="activeUserBadge" class="hidden md:flex items-center space-x-2 bg-gcBlue-dark px-3 py-1.5 rounded-full border border-gcYellow/40 text-xs">
+                    <span class="w-2.5 h-2.5 bg-green-400 rounded-full animate-pulse"></span>
+                    <span class="text-gray-300">Logged in as:</span>
+                    <span id="navActiveUserName" class="font-bold text-gcYellow">--</span>
+                    <span id="navActiveUserRole" class="bg-gcYellow text-gcBlue px-2 py-0.5 rounded text-[10px] font-extrabold uppercase">--</span>
+                </div>
+
+                <div class="flex bg-gcBlue-dark p-1 rounded-lg border border-blue-900">
+                    <button id="btnNavScanner" onclick="switchMainView('scanner')" class="px-3 py-1.5 rounded-md text-xs font-bold transition-colors bg-gcYellow text-gcBlue shadow">
+                        <i class="fa-solid fa-camera mr-1"></i> Facial Scanner
+                    </button>
+                    <button id="btnNavDashboard" onclick="switchMainView('dashboard')" class="px-3 py-1.5 rounded-md text-xs font-bold transition-colors text-white hover:text-gcYellow">
+                        <i class="fa-solid fa-chart-line mr-1"></i> Dashboard
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+
+
+    <!-- MAIN APP CONTAINER -->
+    <main class="max-w-7xl mx-auto p-4 md:p-6">
+
+
+
+
+
+        <!-- ================================================================= -->
+        <!-- VIEW 1: SEPARATE AUTOMATIC FACIAL SCANNER TERMINAL                -->
+        <!-- ================================================================= -->
+        <section id="viewScanner" class="space-y-6">
+            <div class="bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200">
+                <div class="bg-gcBlue text-white p-4 border-b-2 border-gcYellow flex justify-between items-center">
+                    <div>
+                        <h2 class="text-lg font-bold text-gcYellow flex items-center">
+                            <i class="fa-solid fa-expand mr-2"></i> RFID Card + Facial Recognition & Liveness Anti-Spoofing
+                        </h2>
+                        <p class="text-xs text-slate-300 flex items-center gap-1.5 mt-0.5">
+                            <span class="bg-gcYellow/20 text-gcYellow border border-gcYellow/40 px-2 py-0.5 rounded text-[10px] font-bold">STRICT POLICY</span>
+                            <span>One Log In per Athlete Daily &middot; no scan by 6:00 PM = Absent</span>
+                        </p>
+                    </div>
+                    <div id="clockDisplay" class="text-right font-mono font-bold text-gcYellow text-lg">
+                        00:00:00 PM
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 p-6">
+                   
+                   
+                   
+                   
+                   
+                    <!-- CAMERA VIEWPORT -->
+                    <div class="lg:col-span-3 flex flex-col items-center">
+                        <div class="relative w-full max-w-5xl aspect-video bg-black rounded-xl overflow-hidden shadow-inner border-4 border-gcBlue group">
+                            <video id="webcam" class="w-full h-full object-cover transform -scale-x-100" autoplay playsinline muted></video>
+                            <canvas id="faceCanvas" class="absolute top-0 left-0 w-full h-full transform -scale-x-100 pointer-events-none"></canvas>
+
+                            
+                            
+                            
+                            <!-- Overlay Scanner Bounding Box -->
+                            <div class="absolute inset-0 border-2 border-dashed border-gcYellow/40 rounded-xl pointer-events-none flex items-center justify-center">
+                                <div class="w-72 h-72 md:w-96 md:h-96 lg:w-[28rem] lg:h-[28rem] border-2 border-gcYellow rounded-full opacity-60 flex items-center justify-center">
+                                    <span class="text-sm md:text-base text-gcYellow bg-black/60 px-3 py-1.5 rounded">Position Whole Face Inside</span>
+                                </div>
+                            </div>
+
+                          
+                          
+                          
+                            <!-- Liveness Prompt Overlay -->
+                            <div id="livenessPrompt" class="absolute top-4 left-4 right-4 bg-gcBlue/90 backdrop-blur text-white py-3 px-5 rounded-lg text-center font-bold text-base md:text-xl border border-gcYellow shadow-lg flex items-center justify-center space-x-2">
+                                <i class="fa-solid fa-shield-halved text-gcYellow animate-bounce"></i>
+                                <span id="livenessInstruction">Initializing Camera System...</span>
+                            </div>
+
+                           
+                           
+                           
+                            <!-- Feedback Status Banner -->
+                            <div id="scanFeedback" class="absolute bottom-4 left-4 right-4 bg-black/80 backdrop-blur text-white p-4 rounded-lg text-center text-base md:text-2xl font-semibold border border-slate-700 hidden">
+                                Detector active...
+                            </div>
+                        </div>
+
+                       
+                       
+                       
+                        <!-- Manual Controls & Indicators -->
+                        <!-- Status strip hidden for a clean screen; kept in the DOM because the scanner script updates these elements -->
+                        <div class="hidden w-full max-w-5xl mt-4 flex justify-between items-center bg-slate-50 p-4 rounded-lg border border-slate-200 text-sm md:text-base" aria-hidden="true">
+                            <div class="flex items-center space-x-2">
+                                <span class="font-bold text-slate-600">Anti-Spoofing Status:</span>
+                                <span id="antiSpoofBadge" class="bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full font-bold">Checking Liveness</span>
+                            </div>
+                            <div class="hidden md:flex flex-col items-start gap-1">
+                                <span class="flex items-center gap-2">
+                                    <span id="rfidScanChip" class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-bold text-xs">RFID: starting...</span>
+                                    <button id="btnNfc" type="button" onclick="enableNfcReader()" title="Use this phone/tablet's NFC antenna as the card reader (Chrome on Android, https only)" class="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full text-[10px] font-bold transition"><i class="fa-solid fa-mobile-screen mr-1"></i> Phone NFC</button>
+                                </span>
+                                <span id="qrScanChip" class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-bold text-xs">QR Backup: starting...</span>
+                            </div>
+                            <button onclick="resetLivenessCheck()" class="px-3 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded font-semibold transition">
+                                <i class="fa-solid fa-rotate-right mr-1"></i> Reset Detector
+                            </button>
+                        </div>
+                    </div>
+
+
+
+
+
+                    <!-- REAL-TIME LOGS FEED -->
+                    <div class="flex flex-col h-full bg-slate-50 rounded-xl p-4 border border-slate-200">
+                        <h3 class="font-bold text-gcBlue text-sm uppercase tracking-wider mb-3 flex items-center justify-between">
+                            <span><i class="fa-solid fa-list-check text-gcYellow mr-2"></i> Live Activity Feed</span>
+                            <span class="flex items-center gap-2">
+                                <button type="button" id="liveFeedResetBtn" onclick="resetLiveFeed()" class="hidden text-[10px] bg-red-600 hover:bg-red-700 text-white font-bold px-2 py-0.5 rounded-full uppercase"><i class="fa-solid fa-rotate-left mr-1"></i>Reset</button>
+                                <span class="text-[10px] bg-green-500 text-white px-2 py-0.5 rounded-full animate-pulse">REAL-TIME</span>
+                            </span>
+                        </h3>
+                        
+                        <div id="scannerLiveLog" class="flex-1 space-y-2 overflow-y-auto max-h-[380px] pr-1">
+                            <p id="emptyLogMsg" class="text-xs text-slate-400 text-center py-8">No attendance logs scanned today.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+     
+     
+     
+     
+     
+     
+        <!-- ================================================================= -->
+        <!-- VIEW 2: DASHBOARD & AUTHENTICATION PORTAL                         -->
+        <!-- ================================================================= -->
+
+        <section id="viewDashboard" class="hidden space-y-6">
+
+       
+       
+       
+            <!-- LOGIN PANEL -->
+            <div id="loginSection" class="max-w-md mx-auto bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-12">
+                <div class="bg-gcBlue text-white p-6 text-center border-b-4 border-gcYellow">
+                    <img data-club-logo alt="Goldenstate College Warriors logo" class="w-20 h-20 rounded-full mx-auto mb-3 border-2 border-gcYellow shadow-lg object-cover">
+                    <h2 class="text-xl font-extrabold text-gcYellow">Staff Login Portal</h2>
+                    <p class="text-xs text-blue-200 mt-1">Coaches & Main Admin Portal</p>
+                </div>
+
+                <form id="loginForm" onsubmit="handleLogin(event)" class="p-6 space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Select User Account</label>
+                        <select id="loginUserSelect" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-gcBlue focus:outline-none">
+                            <option value="admin">Main Admin (System Manager)</option>
+                            <option value="coach1">Coach Gilbeys (Head Coach)</option>
+                            <option value="coach2">Coach Sarco (Assistant Coach)</option>
+                            <option value="coach3">Coach Barhama (Assistant Coach)</option>
+                            <option value="coach4">Coach Jezniel (Assistant Coach)</option>
+                            <option value="coach5">Coach Laya (Assistant Coach)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Password</label>
+                        <input type="password" id="loginPassword" required placeholder="Enter password" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-gcBlue focus:outline-none">
+                        <p class="text-[11px] text-slate-500 mt-1">Default password for all accounts: <span class="font-mono font-bold text-gcBlue">123456</span></p>
+                    </div>
+
+                    <div id="loginError" class="text-xs text-red-600 font-bold hidden bg-red-50 p-2 rounded border border-red-200">
+                        Invalid password. Please try again.
+                    </div>
+
+                    <button type="submit" class="w-full bg-gcBlue hover:bg-gcBlue-light text-gcYellow font-bold py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition-all text-sm border border-gcYellow/40">
+                        <i class="fa-solid fa-right-to-bracket mr-2"></i> Access Dashboard
+                    </button>
+                </form>
+            </div>
+
+
+
+
+            <!-- DASHBOARD CONTENT (Visible upon authentication) -->
+            <div id="dashboardContent" class="hidden space-y-6">
+
+              
+              
+              
+                <!-- HEADER & PROFILE BAR -->
+                <div class="bg-white p-5 rounded-2xl shadow-md border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center space-x-4">
+                        <div class="w-12 h-12 bg-gcBlue text-gcYellow rounded-full flex items-center justify-center font-bold text-xl border-2 border-gcYellow">
+                            <i class="fa-solid fa-user-shield"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <h2 id="dashWelcomeName" class="text-xl font-bold text-gcBlue">--</h2>
+                                <span id="dashWelcomeRole" class="bg-gcYellow text-gcBlue text-[10px] font-extrabold px-2 py-0.5 rounded uppercase">--</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">Active Dashboard Session | Goldenstate College Football Club</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="openEditAccountModal()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 transition">
+                            <i class="fa-solid fa-gear mr-1 text-gcBlue"></i> Edit Name / Password
+                        </button>
+                        
+                        <button id="btnAdminFixPassword" onclick="openAdminResetModal()" class="hidden px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold rounded-lg border border-amber-300 transition">
+                            <i class="fa-solid fa-key mr-1"></i> Admin Reset Staff Passwords
+                        </button>
+
+                        <button onclick="openAthleteRegistrationModal()" class="px-3 py-2 bg-gcBlue hover:bg-gcBlue-light text-gcYellow text-xs font-bold rounded-lg border border-gcYellow transition shadow-sm">
+                            <i class="fa-solid fa-user-plus mr-1"></i> Register Athlete
+                        </button>
+
+                        <button onclick="openQrModal()" class="px-3 py-2 bg-gcYellow hover:bg-gcYellow-dark text-gcBlue text-xs font-bold rounded-lg border border-gcYellow-dark transition shadow-sm">
+                            <i class="fa-solid fa-qrcode mr-1"></i> Athlete QR Codes
+                        </button>
+
+                        <span class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-1">
+                            <input type="month" id="monthPrintPick" class="text-xs font-semibold text-slate-700 bg-transparent outline-none">
+                            <button onclick="triggerPrintMonthly()" class="px-3 py-1.5 bg-gcBlue hover:bg-gcBlue-light text-gcYellow text-xs font-extrabold rounded transition">
+                                <i class="fa-solid fa-print mr-1"></i> Print Attendance Sheet
+                            </button>
+                        </span>
+
+                        <button onclick="handleLogout()" class="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-lg border border-red-200 transition">
+                            <i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Logout
+                        </button>
+                    </div>
+                </div>
+
+
+
+
+                <!-- METRICS SUMMARY -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-gcBlue">
+                        <p class="text-xs font-bold text-slate-500 uppercase">Total Athletes Handled</p>
+                        <p id="statTotalAthletes" class="text-2xl font-black text-gcBlue mt-1">0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-green-500">
+                        <p class="text-xs font-bold text-slate-500 uppercase">Present Today</p>
+                        <p id="statPresent" class="text-2xl font-black text-green-600 mt-1">0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-red-500">
+                        <p class="text-xs font-bold text-slate-500 uppercase">Absent Today</p>
+                        <p id="statAbsent" class="text-2xl font-black text-red-600 mt-1">0</p>
+                    </div>
+                </div>
+
+
+
+
+                <!-- PRINTABLE SECTION -->
+                <div id="printableArea" class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+                    <div class="p-6 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                        <div>
+                            <h3 class="font-extrabold text-gcBlue text-lg">
+                                Goldenstate College Football Club Attendance Logs
+                            </h3>
+                            <p id="printableSubHeader" class="text-xs text-slate-500">Real-Time Player Logs & Management</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-mono text-slate-400">Date: <span id="reportPrintDate">--</span> &middot; Time: <span id="reportPrintTime">--</span></span>
+                        </div>
+                    </div>
+
+                    
+                    
+                    
+                    <!-- ATTENDANCE TABLE -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-gcBlue text-white uppercase font-semibold border-b-2 border-gcYellow">
+                                    <th class="p-3">ID</th>
+                                    <th class="p-3">Athlete Name</th>
+                                    <th class="p-3">Position</th>
+                                    <th class="p-3">Assigned Coach</th>
+                                    <th class="p-3">Time In</th>
+                                    <th class="p-3">Status</th>
+                                    <th class="p-3 text-center no-print">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendanceTableBody" class="divide-y divide-slate-200">
+                             
+                             
+                                <!-- Data rows inserted dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                
+                
+                
+                
+                <!-- STAFF LOGIN SHEET: who logged in and when (admin sees all accounts, a coach sees only their own) -->
+                <div id="loginSheetPanel" class="hidden no-print bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-3">
+                        <div>
+                            <h3 class="font-extrabold text-gcBlue text-lg">
+                                <i class="fa-solid fa-table-list text-gcYellow mr-2"></i> Staff Login Sheet
+                                <span id="loginCountBadge" class="ml-2 bg-gcBlue text-gcYellow text-[10px] font-extrabold px-2 py-0.5 rounded-full">0</span>
+                                <span id="loginActiveBadge" class="hidden ml-1 bg-green-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">0 logged in now</span>
+                            </h3>
+                            <p id="loginSheetSub" class="text-xs text-slate-500">Who logged in to the dashboard and when.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="date" id="loginSheetDate" onchange="renderLoginSheet()" title="Show one day (leave empty for all days)" class="p-2 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-700">
+                            <button type="button" onclick="document.getElementById('loginSheetDate').value='';renderLoginSheet()" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded border border-slate-300">All days</button>
+                            <select id="loginSheetUser" onchange="renderLoginSheet()" class="p-2 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-700">
+                                <option value="all">All accounts</option>
+                            </select>
+                            <button type="button" onclick="exportLoginSheet()" class="px-3 py-2 bg-gcBlue hover:bg-gcBlue-light text-gcYellow text-xs font-bold rounded border border-gcYellow transition">
+                                <i class="fa-solid fa-file-csv mr-1"></i> Export CSV
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="sticky top-0">
+                                <tr class="bg-gcBlue text-white uppercase font-semibold border-b-2 border-gcYellow">
+                                    <th class="p-3">Date</th>
+                                    <th class="p-3">Name</th>
+                                    <th class="p-3">Logged In</th>
+                                    <th class="p-3">Logged Out</th>
+                                    <th class="p-3">Duration</th>
+                                    <th class="p-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="loginSheetBody" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+   
+   
+   
+    <!-- MODAL: ATHLETE QR CODES (backup scan). Admin sees all athletes, a coach sees only their own. -->
+    <div id="modalQrCodes" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-gcBlue text-white p-4 border-b-2 border-gcYellow flex justify-between items-center">
+                <h3 class="font-bold text-gcYellow text-sm flex items-center"><i class="fa-solid fa-qrcode mr-2"></i> Athlete QR Codes (Backup Scan)</h3>
+                <button onclick="closeQrModal()" class="text-slate-300 hover:text-white text-lg">&times;</button>
+            </div>
+            <div class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center gap-2">
+                <input id="qrSearch" type="text" oninput="renderQrModal()" placeholder="Search name, ID or position..." class="px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:border-gcBlue w-64 max-w-full">
+                <button id="qrShowAllBtn" onclick="openQrModal()" class="hidden px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 transition">Show all athletes</button>
+                <span id="qrCount" class="text-xs text-slate-500"></span>
+                <button onclick="printQrSheet()" class="ml-auto px-3 py-2 bg-gcBlue hover:bg-gcBlue-light text-gcYellow text-xs font-bold rounded-lg border border-gcYellow transition">
+                    <i class="fa-solid fa-print mr-1"></i> Print Listed
+                </button>
+            </div>
+            <p class="px-4 pt-3 text-xs text-slate-500">
+                Athletes hold their code up to the scanner camera if face recognition fails. It logs IN / OUT with the same schedule rules.
+                Use <b>New</b> if a code is lost or shared: the old one stops working immediately.
+            </p>
+            <div id="qrGrid" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+    </div>
+
+    <!-- MODAL 1: ATHLETE REGISTRATION WITH WHOLE-FACE CAPTURE -->
+    <div id="modalRegistration" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200">
+            <div class="bg-gcBlue text-white p-4 border-b-2 border-gcYellow flex justify-between items-center">
+                <h3 class="font-extrabold text-gcYellow text-sm flex items-center">
+                    <i class="fa-solid fa-camera-retro mr-2"></i> Register Athlete with Whole-Face Scan
+                </h3>
+                <button onclick="closeAthleteRegistrationModal()" class="text-slate-300 hover:text-white text-lg">&times;</button>
+            </div>
+
+            <form id="athleteRegisterForm" onsubmit="handleSaveAthlete(event)" class="p-5 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-700 uppercase">Full Name</label>
+                        <input type="text" id="regName" required placeholder="e.g. Juan Dela Cruz" class="w-full p-2 bg-slate-50 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-gcBlue">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-700 uppercase">Position</label>
+                        <select id="regPosition" class="w-full p-2 bg-slate-50 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-gcBlue">
+                            <option value="Forward / Striker">Forward / Striker</option>
+                            <option value="Midfielder">Midfielder</option>
+                            <option value="Defender">Defender</option>
+                            <option value="Goalkeeper">Goalkeeper</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 uppercase">Assign Handling Coach</label>
+                    <select id="regCoachAssigned" class="w-full p-2 bg-slate-50 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-gcBlue">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+
+             
+             
+             
+                <!-- RFID CARD (optional) -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 uppercase">RFID Card <span class="font-normal normal-case text-slate-400">(click the box, then tap the card on the reader)</span></label>
+                    <input type="text" id="regRfid" data-rfid-input autocomplete="off" placeholder="Tap card here, or type the card number" class="w-full p-2 bg-slate-50 border border-slate-300 rounded text-xs font-mono focus:ring-1 focus:ring-gcBlue">
+                    <p id="regRfidStatus" class="mt-1 text-xs font-bold text-slate-500"></p>
+                </div>
+
+                <!-- WEBCAM CAPTURE CONTAINER -->
+                <div class="space-y-2">
+                    <label class="block text-[11px] font-bold text-slate-700 uppercase">Facial Descriptor Capture (Must See Whole Face)</label>
+                    <div class="relative aspect-video bg-black rounded-lg overflow-hidden border-2 border-slate-300 flex items-center justify-center">
+                        <video id="regVideo" class="w-full h-full object-cover transform -scale-x-100" autoplay playsinline muted></video>
+                        <canvas id="regCanvas" class="hidden"></canvas>
+                        
+                      
+                      
+                      
+                      
+                        <!-- Overlay Guidance -->
+                        <div class="absolute inset-0 border-2 border-dashed border-gcYellow/60 m-4 rounded flex items-center justify-center pointer-events-none">
+                            <span id="regFaceOverlayText" class="text-[10px] text-gcYellow bg-black/70 px-2 py-0.5 rounded">Center whole face inside frame</span>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center">
+                        <button type="button" onclick="captureRegistrationFace()" class="px-3 py-1.5 bg-gcYellow hover:bg-gcYellow-dark text-gcBlue font-extrabold text-xs rounded transition shadow-sm">
+                            <i class="fa-solid fa-camera mr-1"></i> Capture Whole Face
+                        </button>
+                        <span id="regFaceStatus" class="text-xs font-bold text-amber-600">
+                            <i class="fa-solid fa-circle-exclamation mr-1"></i> Face data not captured
+                        </span>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-200 flex justify-end space-x-2">
+                    <button type="button" onclick="closeAthleteRegistrationModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded">
+                        Cancel
+                    </button>
+                    <button type="submit" id="btnSaveAthlete" disabled class="px-4 py-2 bg-gcBlue hover:bg-gcBlue-light text-gcYellow text-xs font-bold rounded opacity-50 cursor-not-allowed transition">
+                        Save Athlete
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    
+    
+    
+
+    <!-- MODAL: ASSIGN / REPLACE / REMOVE AN ATHLETE'S RFID CARD -->
+    <div id="modalRfidAssign" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="bg-gcBlue text-white px-5 py-3 font-bold text-sm"><i class="fa-solid fa-id-card mr-2 text-gcYellow"></i>RFID Card: <span id="rfidAssignName"></span></div>
+            <div class="p-5 space-y-3">
+                <p class="text-[11px] text-slate-500">Click the box, then tap the card on the reader (or use the Phone NFC button on the scanner page's device). You can also type the number.</p>
+                <input type="text" id="rfidAssignInput" data-rfid-input autocomplete="off" placeholder="Tap card here..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded text-sm font-mono focus:ring-2 focus:ring-gcBlue focus:outline-none">
+                <p id="rfidAssignStatus" class="text-xs font-bold text-amber-600"></p>
+                <div class="pt-3 border-t border-slate-200 flex flex-wrap justify-between gap-2">
+                    <button type="button" id="rfidAssignClear" onclick="clearRfidAssign()" class="hidden px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded border border-red-200">Remove card</button>
+                    <span class="ml-auto flex gap-2">
+                        <button type="button" onclick="closeRfidAssign()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded">Cancel</button>
+                        <button type="button" onclick="saveRfidAssign()" class="px-4 py-2 bg-gcBlue hover:bg-gcBlue-light text-gcYellow text-xs font-bold rounded">Save Card</button>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: REGISTER / RE-REGISTER AN EXISTING ATHLETE'S FACE -->
+    <div id="modalFaceEnroll" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+            <div class="bg-gcBlue text-white px-5 py-3 font-bold text-sm">Register Face: <span id="enrollAthleteName"></span></div>
+            <div class="p-5 space-y-3">
+                <div class="relative aspect-video bg-black rounded-lg overflow-hidden border-2 border-slate-300">
+                    <video id="enrollVideo" class="w-full h-full object-cover transform -scale-x-100" autoplay playsinline muted></video>
+                </div>
+                <p class="text-[11px] text-slate-500">Athlete looks straight at the camera, whole face in frame, good light, no cap or mask. Hold still for about 1 second.</p>
+                <div class="flex justify-between items-center">
+                    <button type="button" onclick="captureEnrollFace()" class="px-3 py-1.5 bg-gcYellow hover:bg-gcYellow-dark text-gcBlue font-extrabold text-xs rounded transition shadow-sm">
+                        <i class="fa-solid fa-camera mr-1"></i> Capture Face
+                    </button>
+                    <span id="enrollStatus" class="text-xs font-bold text-amber-600"></span>
+                </div>
+                <div class="pt-3 border-t border-slate-200 flex justify-end">
+                    <button type="button" onclick="closeFaceEnroll()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: EDIT ACCOUNT NAME AND INDIVIDUAL PASSWORD CHANGE -->
+    <div id="modalEditAccount" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="bg-gcBlue text-white p-4 border-b-2 border-gcYellow flex justify-between items-center">
+                <h3 class="font-extrabold text-gcYellow text-sm">
+                    <i class="fa-solid fa-user-pen mr-2"></i> Update Personal Account Details
+                </h3>
+                <button onclick="closeEditAccountModal()" class="text-slate-300 hover:text-white text-lg">&times;</button>
+            </div>
+
+            <form onsubmit="handleUpdateAccount(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase">Account Name</label>
+                    <input type="text" id="editAccName" required class="w-full p-2 bg-slate-50 border border-slate-300 rounded text-xs font-bold focus:ring-1 focus:ring-gcBlue">
+                </div>
+
+                <div class="border-t border-slate-200 pt-3">
+                    <p class="text-xs font-bold text-gcBlue mb-2">Change Password (Individual Account)</p>
+                    <div class="space-y-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600">New Password</label>
+                            <input type="password" id="editAccNewPass" placeholder="Leave blank to keep current" class="w-full p-2 bg-slate-50 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-gcBlue">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-200 flex justify-end space-x-2">
+                    <button type="button" onclick="closeEditAccountModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-gcBlue hover:bg-gcBlue-light text-gcYellow text-xs font-bold rounded">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+  
+  
+  
+  
+    <!-- MODAL 3: MAIN ADMIN FORGOT PASSWORD FIX -->
+    <div id="modalAdminReset" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="bg-gcBlue text-white p-4 border-b-2 border-gcYellow flex justify-between items-center">
+                <h3 class="font-extrabold text-gcYellow text-sm">
+                    <i class="fa-solid fa-wrench mr-2"></i> Admin Password Recovery Tool
+                </h3>
+                <button onclick="closeAdminResetModal()" class="text-slate-300 hover:text-white text-lg">&times;</button>
+            </div>
+
+            <form onsubmit="handleAdminResetPassword(event)" class="p-5 space-y-4">
+                <p class="text-xs text-slate-600">As Main Admin, you can reset forgotten passwords for any coach account.</p>
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase">Select Staff Account</label>
+                    <select id="adminResetTargetUser" class="w-full p-2 bg-slate-50 border border-slate-300 rounded text-xs font-semibold">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase">New Password</label>
+                    <input type="password" id="adminResetNewPass" required placeholder="Enter new password" class="w-full p-2 bg-slate-50 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-gcBlue">
+                </div>
+
+                <div class="pt-3 border-t border-slate-200 flex justify-end space-x-2">
+                    <button type="button" onclick="closeAdminResetModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded">Reset User Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+  
+  
+  
+  
+    
+ 
+ 
+ 
+ 
+ 
+ 
+        <div id="monthlyPrintArea"></div>
+
+    <!-- MONTHLY ATTENDANCE SHEET (per athlete) -->
+    <div id="modalMonthSheet" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto border border-slate-200">
+            <div class="bg-gcBlue text-white p-4 border-b-2 border-gcYellow flex justify-between items-center sticky top-0 z-10">
+                <div>
+                    <h3 class="font-extrabold text-gcYellow text-sm"><i class="fa-solid fa-calendar-days mr-2"></i><span id="sheetTitle">Monthly Attendance</span></h3>
+                    <p id="sheetSub" class="text-[11px] text-blue-100"></p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="flex items-center gap-1.5 text-[10px] font-extrabold text-green-300"><span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>LIVE</span>
+                    <span id="sheetClock" class="font-mono font-bold text-gcYellow text-xs"></span>
+                    <button onclick="closeMonthSheet()" class="text-slate-300 hover:text-white text-lg">&times;</button>
+                </div>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <button onclick="sheetShiftMonth(-1)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded text-gcBlue text-xs font-bold"><i class="fa-solid fa-chevron-left"></i></button>
+                    <div id="sheetMonthLabel" class="font-extrabold text-gcBlue text-base"></div>
+                    <button id="sheetNextBtn" onclick="sheetShiftMonth(1)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded text-gcBlue text-xs font-bold disabled:opacity-30"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+                <div id="sheetSummary" class="grid grid-cols-3 gap-2 text-center"></div>
+                <div id="sheetGrid"></div>
+                <div class="flex flex-wrap gap-3 text-[10px] font-bold text-slate-500">
+                    <span><span class="inline-block w-2.5 h-2.5 rounded bg-green-400 mr-1"></span>Present</span>
+                    <span><span class="inline-block w-2.5 h-2.5 rounded bg-red-400 mr-1"></span>Absent</span>
+                    <span><span class="inline-block w-2.5 h-2.5 rounded bg-blue-300 mr-1"></span>Waiting (live)</span>
+                    <span id="sheetEditLegend" class="hidden text-blue-600"><i class="fa-solid fa-pen text-[9px] mr-1"></i>Blue pen = edited by a coach</span>
+                </div>
+                <div id="sheetEditor" class="hidden"></div>
+                <div id="sheetHistory" class="hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+
+    <!-- QR backup: generator is bundled (js/qrcode.js); the scanner library comes from vendor/ (setup_offline.py) with an online fallback -->
+    <script src="js/qrcode.js"></script>
+    <script src="vendor/jsQR.js"></script>
+    <script>window.jsQR || document.write('<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"><\/script>')</script>
+    <script src="js/liveness.js"></script>
+    <script src="js/face-id.js"></script>
+    <script src="js/db-sync.js"></script>
+    <script src="js/app.js"></script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>
